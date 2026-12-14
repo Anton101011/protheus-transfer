@@ -165,12 +165,12 @@ def merge_result(state, text):
             failed = {f['reg']: f['detail'] for f in r.get('failed') or []}
             for reg in r.get('skip') or []:
                 st.setdefault(reg, {})['exec'] = f"未提交（第{g}组排除）" + (f"：{failed[reg]}" if reg in failed else '')
-        return f'执行记录：{len(data)} 组，{n} 人已提交'
+        return f'执行记录 · Execução: {len(data)} 组 · grupos, {n} 人已提交 · enviados'
     if kind == 'transfer_verify':
         for reg, v in data.items():
             st.setdefault(reg, {}).update(verify=v['status'], evidence=v.get('detail', ''), vtime=v.get('time', ''))
-        return f'核查结果：{len(data)} 人'
-    raise ValueError('不认识的内容。请在控制台运行 copy(__v.json()) 或 copy(__run.json()) 后再点')
+        return f'核查结果 · Conferência: {len(data)} 人 · pessoas'
+    raise ValueError('不认识的内容 · Conteúdo não reconhecido')
 
 
 def write_excel(state, out):

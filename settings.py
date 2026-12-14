@@ -40,8 +40,8 @@ def _fix(cfg):
     return out
 
 
-def load(path=FILE):
-    path = Path(path)
+def load(path=None):
+    path = Path(path or FILE)
     if not path.exists():
         return copy.deepcopy(DEFAULT)
     try:
@@ -51,8 +51,8 @@ def load(path=FILE):
         return copy.deepcopy(DEFAULT)
 
 
-def save(cfg, path=FILE):
-    path = Path(path)
+def save(cfg, path=None):
+    path = Path(path or FILE)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(_fix(cfg), ensure_ascii=False, indent=1), encoding='utf-8')
 
