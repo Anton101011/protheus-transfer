@@ -69,3 +69,14 @@ test('resume clears halt and clicks after rule change is not needed', async () =
   await sleep(700);
   assert.equal(y.halted, null);
 });
+
+test('prompt that is not a wa-dialog is still handled', async () => {
+  const { clicked } = await run('<div class="msg"><span>Confirm transfer?</span><wa-button caption="Yes"></wa-button><wa-button caption="No"></wa-button></div>');
+  assert.deepEqual(clicked, ['Yes']);
+});
+
+test('print dialog and progress box are left alone', async () => {
+  const { clicked, y } = await run(dlg('Imprimir relatório?', ['OK', 'Cancel', 'Param.']) + dlg('Preparing files for transfer. Wait?', ['Cancel']));
+  assert.deepEqual(clicked, []);
+  assert.equal(y.halted, null);
+});

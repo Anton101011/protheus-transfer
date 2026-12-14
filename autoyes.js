@@ -3,7 +3,7 @@
 //   __y.halted  停下时的弹窗文字     __y.resume()  你处理完后继续     __y.stop()  停止监视     __y.log  已点过的
 (() => {
   if (window.__y) window.__y.stop();
-  const { T, CFG, txt, deepAll, vis, cap, dlgs, btnsIn, click } = window.__c;
+  const { T, CFG, txt, deepAll, vis, cap, up, dialogOf, click } = window.__c;
   const L = (zh, pt) => console.log(`[y] ${T(zh, pt)}`);
   // 动作 → 按钮（英文/葡语界面都认）；其他文字 = 按钮上的原文
   const ACT = { yes: /^&?(yes|sim)$/i, no: /^&?(no|n[aã]o)$/i, continue: /^&?(continue|continuar)$/i, ok: /^&?ok$/i,
@@ -12,20 +12,29 @@
   const RULES = (CFG.rules || []).flatMap((r, i) => {
     try { return [{ ...r, rx: new RegExp(r.re, 'i') }]; } catch (e) { L(`⚠ 第 ${i + 1} 条规则的关键字不是合法正则，已忽略`, `⚠ Regra ${i + 1}: expressão inválida, ignorada`); return []; }
   });
-  const btnFor = (d, action) => { const re = ACT[action.toLowerCase()] || new RegExp(`^&?${esc(action)}$`, 'i'); return btnsIn(d).find((b) => re.test(cap(b) || txt(b))); };
+  const btns = (root) => deepAll(root).filter((x) => x.tagName === 'WA-BUTTON' && vis(x));
+  const btnFor = (d, action) => { const re = ACT[action.toLowerCase()] || new RegExp(`^&?${esc(action)}$`, 'i'); return btns(d).find((b) => re.test(cap(b) || txt(b))); };
   const GRID = new Set(['WA-TGRID', 'WA-TMSSELBR', 'WA-TGETDADOS']);
-  const textOf = (d) => [d.getAttribute('title') || '', txt(d), ...[d, ...deepAll(d)].filter(vis).map((e) => (e.shadowRoot ? txt(e.shadowRoot) : '') + ' ' + cap(e))].join(' ');
-  // 提示框：有按钮、没有表格；打印对话框 / Printing Manager / Transfer of Processes / 只有 Cancel 的进度框由一键流程处理，这里跳过
-  const prompts = () => dlgs().flatMap((d) => {
-    const bs = btnsIn(d);
-    if (!bs.length || deepAll(d).some((e) => GRID.has(e.tagName))) return [];
-    if (/Transfer of Processes|Printing Manager/i.test(d.getAttribute('title') || '')) return [];
-    const caps = bs.map(cap);
-    if (caps.some((c) => /^Param\.?$/i.test(c)) || caps.every((c) => ACT.cancel.test(c))) return [];
-    const t = textOf(d);
-    const rule = RULES.find((r) => r.rx.test(t));
-    return rule || t.includes('?') ? [{ d, t, rule }] : [];
-  });
+  const textOf = (d) => [d.getAttribute?.('title') || '', txt(d), ...[d, ...deepAll(d)].filter(vis).map((e) => (e.shadowRoot ? txt(e.shadowRoot) : '') + ' ' + cap(e))].join(' ');
+  const isPrompt = (t) => t.length < 1500 && (t.includes('?') || RULES.some((r) => r.rx.test(t)));
+  // 和 v4 一样：从按钮往上找最小的、含提示文字的容器（Protheus 的提示框不一定是 wa-dialog）
+  const boxOf = (b) => { for (let el = up(b), i = 0; el && el.nodeType === 1 && i < 12; el = up(el), i++) { const t = textOf(el); if (isPrompt(t)) return { el, t }; } return null; };
+  const BTN = /^&?(yes|sim|no|n[aã]o|ok|continue|continuar|confirm|confirmar|cancel|cancelar|close|fechar)$/i;
+  // 提示框：没有表格；打印对话框 / Printing Manager / Transfer of Processes / 只有 Cancel 的进度框由一键流程处理，这里跳过
+  const prompts = () => {
+    const seen = new Set(), out = [];
+    for (const b of deepAll().filter((x) => x.tagName === 'WA-BUTTON' && vis(x) && BTN.test(cap(x) || txt(x)))) {
+      const box = boxOf(b);
+      if (!box || seen.has(box.el)) continue;
+      seen.add(box.el);
+      if (deepAll(box.el).some((e) => GRID.has(e.tagName))) continue;
+      if (/Transfer of Processes|Printing Manager/i.test(dialogOf(box.el)?.getAttribute('title') || '')) continue;
+      const caps = btns(box.el).map(cap);
+      if (caps.some((c) => /^Param\.?$/i.test(c)) || caps.every((c) => ACT.cancel.test(c))) continue;
+      out.push({ d: box.el, t: box.t, rule: RULES.find((r) => r.rx.test(box.t)) });
+    }
+    return out;
+  };
 
   const log = [];
   const S = { halted: null, busy: false };

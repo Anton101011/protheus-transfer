@@ -17,6 +17,8 @@ MANUAL = {
             'Clique em "Escolher Excel…" (ou copie a tabela inteira com cabeçalho e clique em "Colar tabela"). '
             'O programa valida matrícula (6 dígitos), CPF (11 dígitos), filial/CC preenchidos e duplicados.',
             'Os arquivos de cada grupo ficam em Área de trabalho\\Transfer_<nome da lista>\\.',
+            'Primeira vez: o Windows pode mostrar "O Windows protegeu o computador" (o programa não tem assinatura digital). '
+            'Clique em "Mais informações" → "Executar assim mesmo".',
         ]),
         ('3. Cada grupo, passo a passo', [
             '① Selecione o grupo → "Copiar filtro" → no Protheus, Transfers, cole na expressão de filtro e abra a tela de seleção.',
@@ -31,7 +33,7 @@ MANUAL = {
              ['Seleção (Transfers)', 'Confirm (o script clica) → Transfer Data', 'Quantidade errada ou marcou errado → o script para; clique em Cancel e refaça o filtro'],
              ['Transfer Data', 'Tudo preenchido sem erro → Confirm', 'Alguém deu erro → Esc + Cancel (o sistema desmarca tudo); exclua a pessoa e marque de novo'],
              ['Confirm transfer? (irreversível)', 'Yes', 'Lista ou dados errados → No (decisão sua; o script nunca clica No sozinho)'],
-             ['Dismissed. Continue?', 'Padrão: o script PARA e pergunta. Desligados não precisam ser transferidos', 'Se quiser transferir mesmo assim: Yes (pode mudar a regra para yes)'],
+             ['Dismissed. Continue?', 'Padrão: o script PARA e pergunta. Desligados não precisam ser transferidos', 'Transferir mesmo assim: Yes e rode __y.resume(). Não transferir: No e rode __run.stop() (depois refaça o grupo excluindo essa pessoa)'],
              ['pending approval… Continue?', 'Yes (os dados pendentes de aprovação não são transferidos)', ''],
              ['NCC fornecedores… atualizar?', 'Sim', ''],
              ['Preparing files… Wait', 'Espere sumir. NÃO clique em Cancel', ''],
@@ -100,6 +102,7 @@ MANUAL = {
             '名单 Excel 需要这些列：Matricula、CPF、Nome…、Filial PARA、Centro de custo PARA。',
             '点「选择 Excel…」（或在 Excel 里连表头复制整张表，点「粘贴 Excel 表格」）。程序会校验工号 6 位、CPF 11 位、网点/成本中心不为空、没有重复。',
             '每组的文件放在 桌面\\Transfer_<名单名>\\。',
+            '第一次打开时 Windows 可能提示「Windows 已保护你的电脑」（程序没有数字签名）：点「更多信息」→「仍要运行」。',
         ]),
         ('3. 每一组怎么做', [
             '① 选中一组 →「复制过滤器」→ Protheus Transfers 里粘贴到过滤表达式，进入勾选页。',
@@ -114,7 +117,7 @@ MANUAL = {
              ['勾选页 Transfers', 'Confirm（脚本点）→ 进入 Transfer Data', '人数不对或勾错 → 脚本停下；你点 Cancel，重新过滤'],
              ['Transfer Data', '全部填好、没报错 → Confirm', '有人报错 → Esc + Cancel（系统会清空勾选），排除这个人后重新勾'],
              ['Confirm transfer?（不可撤销）', 'Yes', '名单或数据不对 → No（你自己判断，脚本不会主动点 No）'],
-             ['Dismissed. Continue?', '默认：脚本停下问你。离职的人不用转', '确实要把离职的人也转过去：Yes（也可以把规则改成 yes）'],
+             ['Dismissed. Continue?', '默认：脚本停下问你。离职的人不用转', '要转：点 Yes，再运行 __y.resume()。不转：点 No，运行 __run.stop()，之后排除这个人重做这一组'],
              ['pending approval… Continue?', 'Yes（待审批的 HR 数据不会一起转）', ''],
              ['NCC fornecedores… atualizar?', 'Sim', ''],
              ['Preparing files… Wait', '等它自己消失，别点 Cancel', ''],

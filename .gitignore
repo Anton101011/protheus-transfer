@@ -13,5 +13,4 @@ probes/
 build.py
 build_groups.py
 build_mini.py
-# 脱敏后再提交
-PROJECT_NOTES.md
+PROJECT_NOTES.local.md
