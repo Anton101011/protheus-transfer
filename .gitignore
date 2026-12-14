@@ -1,0 +1,17 @@
+__pycache__/
+build/
+dist/
+*.spec
+tests/js/node_modules/
+.superpowers/
+# 旧文件，含真实工号，永不提交
+tick.js
+fill.js
+tick_mini.js
+tick_mini_template.js
+probes/
+build.py
+build_groups.py
+build_mini.py
+# 脱敏后再提交
+PROJECT_NOTES.md
