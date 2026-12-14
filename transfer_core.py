@@ -10,6 +10,8 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+import settings
+
 HERE = Path(__file__).resolve().parent
 SIZE = 20
 NEED = {'reg': 'Matricula', 'cpf': 'CPF', 'name': 'Nome…', 'fil': 'Filial PARA', 'cc': 'Centro de custo PARA'}
@@ -121,7 +123,16 @@ def _t(name):
     return (HERE / name).read_text(encoding='utf-8')
 
 
-def run_script(g, grp, skip=()):
+def _common(cfg, lang):
+    return (_t('common.js').replace("/*__LANG__*/'pt'", json.dumps(lang))
+            .replace('/*__CFG__*/{}', json.dumps(cfg, ensure_ascii=False, indent=1)))
+
+
+def run_script(g, grp, skip=(), cfg=None, lang='pt'):
+    cfg = settings._fix(cfg or settings.DEFAULT)
+    errs = settings.validate(cfg)
+    if errs:
+        raise ValueError('\n'.join(errs))
     lst = {p['reg']: line(p) for p in grp}
     mp = {p['reg']: [p['fil'], p['cc']] for p in grp}
     head = (f"// ===== 第{g}组 — Excel 第{grp[0]['row']}-{grp[-1]['row']}行 — {len(grp)}人 — 第一个: {grp[0]['reg']} {grp[0]['name'][:30]}"
@@ -129,12 +140,12 @@ def run_script(g, grp, skip=()):
     tick = _t('tick_template.js').replace('/*__LIST__*/{}', json.dumps(lst, ensure_ascii=False)).replace('/*__GROUP__*/0', str(g))
     fill = _t('fill_template.js').replace('/*__MAP__*/{}', json.dumps(mp, ensure_ascii=False))
     auto = f"\nawait __run.start({{ skip: {json.dumps(list(skip))} }});\n"
-    return head + '\n'.join([_t('common.js'), tick, _t('go.js'), fill, _t('autoyes.js'), _t('submit.js'), _t('run.js')]) + auto
+    return head + '\n'.join([_common(cfg, lang), tick, _t('go.js'), fill, _t('autoyes.js'), _t('submit.js'), _t('run.js')]) + auto
 
 
-def verify_script(people, groups_of, legend=None):
+def verify_script(people, groups_of, legend=None, lang='pt'):
     data = {p['reg']: [p['fil'], p['cc'], groups_of[p['reg']], line(p)] for p in people}
-    return _t('common.js') + '\n' + (_t('verify_template.js').replace('/*__PEOPLE__*/{}', json.dumps(data, ensure_ascii=False))
+    return _common({}, lang) + '\n' + (_t('verify_template.js').replace('/*__PEOPLE__*/{}', json.dumps(data, ensure_ascii=False))
             .replace('/*__LEGEND__*/{}', json.dumps(legend or DEFAULT_LEGEND, ensure_ascii=False)))
 
 
@@ -335,3 +346,39 @@ def write_summary(wb, state):
         ws.cell(ws.max_row, 8 if has_exec else 7).fill = PatternFill('solid', fgColor=FILL['❌' if vstatus(s).startswith('❌') else '❓'])
     for col, w in zip('ABCDEFGHI', [14, 14, 14, 36, 16, 16, *([40] if has_exec else []), 48, 52]):
         ws.column_dimensions[col].width = w
+
+
+# ---------- 补做 · Refazer ----------
+REDO_KINDS = ['❌在职', '❌离岗休假', '⚠成本中心不符', '❓待确认', '➖离职']
+
+
+def redo_candidates(state):
+    """按核查结论分类可以补做的人（✅ 和未查的不在里面）"""
+    out = {k: [] for k in REDO_KINDS}
+    for p in state['people']:
+        v = vstatus(state.get('status', {}).get(p['reg'], {}))
+        k = (('❌离岗休假' if '离岗' in v else '❌在职') if v.startswith('❌') else '⚠成本中心不符' if v.startswith('⚠成本中心')
+             else '➖离职' if v.startswith('➖') else '❓待确认' if v.startswith(('⚠', '❓')) else None)
+        if k:
+            out[k].append(p)
+    return {k: v for k, v in out.items() if v}
+
+
+def make_redo_groups(state, people):
+    """补做的人按 20 人一组，组号接在原组和已有补做组后面。返回新组号"""
+    rg = state.setdefault('redo_groups', {})
+    n = max([*state['groups_of'].values(), *map(int, rg), 0])
+    new = []
+    for grp in split(people):
+        n += 1
+        rg[str(n)] = [p['reg'] for p in grp]
+        new.append(n)
+    return new
+
+
+def group_people(state, g):
+    rg = state.get('redo_groups', {})
+    if str(g) in rg:
+        by = {p['reg']: p for p in state['people']}
+        return [by[r] for r in rg[str(g)] if r in by]
+    return [p for p in state['people'] if state['groups_of'][p['reg']] == g]
