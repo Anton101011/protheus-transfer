@@ -503,7 +503,30 @@ class App:
             os.startfile(out)
 
 
+def selftest(out):
+    """打包后自检：ProtheusTransfer.exe --selftest <文件夹>，生成脚本 / 说明书 / Excel 后退出"""
+    import openpyxl
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    wb = openpyxl.Workbook()
+    wb.active.append(['Matricula', 'CPF', 'Nome completo', 'Filial PARA', 'Centro de custo PARA'])
+    for i in range(3):
+        wb.active.append([f'{900000 + i}', f'{10000000000 + i}', f'TESTE {i}', '0117', '316111'])
+    wb.save(out / 'lista.xlsx')
+    people = core.load_xlsx(out / 'lista.xlsx')
+    st = {'src': str(out / 'lista.xlsx'), 'people': people, 'groups_of': {p['reg']: 1 for p in people}, 'status': {}}
+    (out / 'run.js').write_text(core.run_script(1, people), encoding='utf-8')
+    (out / 'verify.js').write_text(core.verify_script(people, st['groups_of']), encoding='utf-8')
+    manual.export_docx(out / 'manual.docx')
+    core.write_excel(st, out / 'lista_状态.xlsx')
+    (out / 'OK').write_text('ok', encoding='utf-8')
+
+
 if __name__ == '__main__':
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == '--selftest':
+        selftest(sys.argv[2])
+        sys.exit()
     try:
         from ctypes import windll
         windll.shcore.SetProcessDpiAwareness(1)

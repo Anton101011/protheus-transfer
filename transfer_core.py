@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from openpyxl.utils import get_column_letter
 
 import settings
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))   # 打包成 exe 后，JS 模板在临时解压目录
 SIZE = 20
 NEED = {'reg': 'Matricula', 'cpf': 'CPF', 'name': 'Nome…', 'fil': 'Filial PARA', 'cc': 'Centro de custo PARA'}
 OUT_COLS = ['组号 · Grupo', '执行结果 · Execução', '核查结果 · Conferência', '核查依据 · Evidência', '核查时间 · Data da conferência']
