@@ -1,0 +1,2 @@
+{ "name": "protheus-transfer-js-tests", "private": true, "type": "module",
+  "scripts": { "test": "node --test" }, "devDependencies": { "jsdom": "^26.0.0" } }

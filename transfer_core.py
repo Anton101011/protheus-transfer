@@ -129,12 +129,12 @@ def run_script(g, grp, skip=()):
     tick = _t('tick_template.js').replace('/*__LIST__*/{}', json.dumps(lst, ensure_ascii=False)).replace('/*__GROUP__*/0', str(g))
     fill = _t('fill_template.js').replace('/*__MAP__*/{}', json.dumps(mp, ensure_ascii=False))
     auto = f"\nawait __run.start({{ skip: {json.dumps(list(skip))} }});\n"
-    return head + '\n'.join([tick, _t('go.js'), fill, _t('autoyes.js'), _t('submit.js'), _t('run.js')]) + auto
+    return head + '\n'.join([_t('common.js'), tick, _t('go.js'), fill, _t('autoyes.js'), _t('submit.js'), _t('run.js')]) + auto
 
 
 def verify_script(people, groups_of, legend=None):
     data = {p['reg']: [p['fil'], p['cc'], groups_of[p['reg']], line(p)] for p in people}
-    return (_t('verify_template.js').replace('/*__PEOPLE__*/{}', json.dumps(data, ensure_ascii=False))
+    return _t('common.js') + '\n' + (_t('verify_template.js').replace('/*__PEOPLE__*/{}', json.dumps(data, ensure_ascii=False))
             .replace('/*__LEGEND__*/{}', json.dumps(legend or DEFAULT_LEGEND, ensure_ascii=False)))
 
 
