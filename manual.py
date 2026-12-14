@@ -188,9 +188,9 @@ def text(lang):
     return '\n'.join(out)
 
 
-def export_docx(path):
+def export_docx(path, langs=('pt', 'zh')):
     d = docx.Document()
-    for lang in ('pt', 'zh'):
+    for lang in langs:
         d.add_heading(TITLE[lang], 0)
         for title, parts in MANUAL[lang]:
             d.add_heading(title, 1)
@@ -206,7 +206,7 @@ def export_docx(path):
                                 c.paragraphs[0].runs[0].bold = True
                 else:
                     d.add_paragraph(p)
-        if lang == 'pt':
+        if lang != langs[-1]:
             d.add_page_break()
     d.save(path)
     return Path(path)
