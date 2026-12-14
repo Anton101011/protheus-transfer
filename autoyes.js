@@ -1,43 +1,54 @@
-// 弹窗 · Pop-ups：Confirm 后自动点确认弹窗的 Yes/Sim  v5（规则在下一版改成可配置）
+// 弹窗 · Pop-ups：按「弹窗规则」处理 Confirm 之后的提示框  v6
+// 规则在桌面工具「配置」页设置：关键字（正则）→ 点哪个按钮 或 停下问我。没匹配上规则的提示框一律停下。
+//   __y.halted  停下时的弹窗文字     __y.resume()  你处理完后继续     __y.stop()  停止监视     __y.log  已点过的
 (() => {
   if (window.__y) window.__y.stop();
-  const { T, txt, deepAll, vis, cap, up, click } = window.__c;
+  const { T, CFG, txt, deepAll, vis, cap, dlgs, btnsIn, click } = window.__c;
   const L = (zh, pt) => console.log(`[y] ${T(zh, pt)}`);
-  const RULES = [
-    [['pending approval', 'aprovação pendente'], /pending approval|aprova[cç][aã]o pendente|pendentes? de aprova/i],
-    [['NCC 供应商代码不一致→更新', 'NCC fornecedores → atualizar'], /NCC.*fornecedores.*atualizar/i],
-    [['有离职(Dismissed)员工，继续', 'funcionários demitidos, continuar'], /employees with status Dismissed\.?\s*Continue\?|funcion[aá]rios? com situa[cç][aã]o demitid/i],
-    [['Confirm transfer?（确认调动，不可撤销）', 'Confirmar transferência (irreversível)'], /Confirm transfer\?|Confirma(r)? (a )?transfer[eê]ncia/i],
-  ];
-  const YES = /^&?(yes|sim)$/i;
-  const allText = (root) => [root, ...deepAll(root)].filter((e) => vis(e)).map((e) => (e.shadowRoot ? txt(e.shadowRoot) : '') + ' ' + cap(e)).join(' ');
-  const boxOf = (b) => {   // 从 Yes 按钮往上找最小的、含提示文字的弹窗容器
-    let el = b;
-    for (let i = 0; i < 12 && el; i++, el = up(el)) {
-      if (el === b) continue;
-      const t = allText(el);
-      if (/\?/.test(t) && t.length < 1500) return { el, t };
-    }
-    return null;
-  };
-  const log = [], warned = new Set();
-  let busy = false;
+  // 动作 → 按钮（英文/葡语界面都认）；其他文字 = 按钮上的原文
+  const ACT = { yes: /^&?(yes|sim)$/i, no: /^&?(no|n[aã]o)$/i, continue: /^&?(continue|continuar)$/i, ok: /^&?ok$/i,
+    confirm: /^&?(confirm|confirmar)$/i, cancel: /^&?(cancel|cancelar)$/i };
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const RULES = (CFG.rules || []).flatMap((r, i) => {
+    try { return [{ ...r, rx: new RegExp(r.re, 'i') }]; } catch (e) { L(`⚠ 第 ${i + 1} 条规则的关键字不是合法正则，已忽略`, `⚠ Regra ${i + 1}: expressão inválida, ignorada`); return []; }
+  });
+  const btnFor = (d, action) => { const re = ACT[action.toLowerCase()] || new RegExp(`^&?${esc(action)}$`, 'i'); return btnsIn(d).find((b) => re.test(cap(b) || txt(b))); };
+  const GRID = new Set(['WA-TGRID', 'WA-TMSSELBR', 'WA-TGETDADOS']);
+  const textOf = (d) => [d.getAttribute('title') || '', txt(d), ...[d, ...deepAll(d)].filter(vis).map((e) => (e.shadowRoot ? txt(e.shadowRoot) : '') + ' ' + cap(e))].join(' ');
+  // 提示框：有按钮、没有表格；打印对话框 / Printing Manager / Transfer of Processes / 只有 Cancel 的进度框由一键流程处理，这里跳过
+  const prompts = () => dlgs().flatMap((d) => {
+    const bs = btnsIn(d);
+    if (!bs.length || deepAll(d).some((e) => GRID.has(e.tagName))) return [];
+    if (/Transfer of Processes|Printing Manager/i.test(d.getAttribute('title') || '')) return [];
+    const caps = bs.map(cap);
+    if (caps.some((c) => /^Param\.?$/i.test(c)) || caps.every((c) => ACT.cancel.test(c))) return [];
+    const t = textOf(d);
+    const rule = RULES.find((r) => r.rx.test(t));
+    return rule || t.includes('?') ? [{ d, t, rule }] : [];
+  });
+
+  const log = [];
+  const S = { halted: null, busy: false };
+  const halt = (t, zh, pt) => { S.halted = t.slice(0, 300); L(`⛔ ${zh}，已停下，没点任何按钮。请你在页面上处理，然后运行 __y.resume()：`, `⛔ ${pt}; parado sem clicar. Resolva na tela e rode __y.resume():`); console.log('[y]', S.halted); };
   const timer = setInterval(() => {
-    if (busy) return;
-    for (const b of deepAll().filter((x) => x.tagName === 'WA-BUTTON' && vis(x) && YES.test(cap(x) || txt(x)))) {
-      const box = boxOf(b); if (!box) continue;
-      const rule = RULES.find(([, re]) => re.test(box.t));
-      if (rule) {
-        const reg = (box.t.match(/registra(?:tion|[cç][aã]o)\s*:?\s*(\d{6})/i) || [])[1] || (allText(document.body).match(/\w{4} \/ (\d{6}) \//) || [])[1] || '?';
-        busy = true; click(b); log.push(`${reg} ${rule[0][0]}`);
-        L(`✅ ${reg} ${rule[0][0]} → 已点 ${cap(b) || txt(b)}`, `✅ ${reg} ${rule[0][1]} → clicado ${cap(b) || txt(b)}`);
-        setTimeout(() => { busy = false; }, 1500);
-        return;
-      }
-      const k = box.t.slice(0, 120);
-      if (!warned.has(k)) { warned.add(k); L('⚠ 有别的弹窗，没点，请自己看：', '⚠ Outra janela, não cliquei; veja você:'); console.log('[y]', box.t.slice(0, 300)); }
-    }
+    if (S.busy || S.halted) return;
+    const p = prompts()[0];
+    if (!p) return;
+    const { d, t, rule } = p;
+    if (!rule) return halt(t, '没见过的弹窗（规则表里没有）', 'Janela desconhecida (sem regra)');
+    if (rule.action.toLowerCase() === 'stop') return halt(t, `弹窗规则「${rule.zh}」设成了停下问我`, `Regra "${rule.pt}" está como parar e perguntar`);
+    const b = btnFor(d, rule.action);
+    if (!b) return halt(t, `规则「${rule.zh}」要点 ${rule.action}，但弹窗里没有这个按钮`, `Regra "${rule.pt}" manda clicar ${rule.action}, mas o botão não existe`);
+    const reg = (t.match(/registra(?:tion|[cç][aã]o)\s*:?\s*(\d{6})/i) || [])[1] || (txt(document.body).match(/\w{4} \/ (\d{6}) \//) || [])[1] || '?';
+    S.busy = true; click(b); log.push(`${reg} ${rule.zh}`);
+    L(`✅ ${reg} ${rule.zh} → 已点 ${cap(b) || txt(b)}`, `✅ ${reg} ${rule.pt} → clicado ${cap(b) || txt(b)}`);
+    setTimeout(() => { S.busy = false; }, 1500);
   }, 500);
-  window.__y = { stop: () => { clearInterval(timer); L(`已停止，共点 ${log.length} 次`, `Parado; ${log.length} cliques`); }, log };
-  L('v5 开始监视弹窗', 'v5 monitorando janelas');
+
+  window.__y = {
+    get halted() { return S.halted; }, log,
+    resume: () => { S.halted = null; L('继续监视弹窗', 'Monitoramento retomado'); },
+    stop: () => { clearInterval(timer); L(`已停止监视，共点 ${log.length} 次`, `Monitoramento parado; ${log.length} cliques`); },
+  };
+  L(`v6 开始监视弹窗（${RULES.length} 条规则）`, `v6 monitorando janelas (${RULES.length} regras)`);
 })();
